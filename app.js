@@ -267,7 +267,7 @@ function bank() { // acumula tempo (só na prova cronometrada)
 }
 function saveSes(qids = []) { R.ses.u = now(); for (const q of qids) { const r = R.ses.resp[q]; if (r) r.t = now(); } store.patchSes(R.ses, qids); }
 // Reconstrói as respostas da sessão a partir do que ficou guardado item a item (histórico e respostas pendentes).
-const VERSAO = 'v10';
+const VERSAO = 'v11';
 /* Treinos cuja ficha sumiu (descartada ou apagada por outro aparelho) mas cujas respostas corrigidas
    continuam no registro das questões: a ficha é refeita a partir desses registros e vai para o histórico. */
 function orfas() {
