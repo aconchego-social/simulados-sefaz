@@ -38,7 +38,8 @@ function reindex() {
 const simById = id => S.bancos[id];
 const simNome = id => (S.bancos[id] || {}).nome || id;
 const st = qid => ((S.prog[Q[qid]?.sim] || {}).q || {})[qid] || {};
-const hist = qid => st(qid).h || [];
+// "ok" é recalculado pelo gabarito atual: se um gabarito for corrigido no banco, as respostas antigas passam a contar certo
+const hist = qid => { const q = Q[qid]; return (st(qid).h || []).map(x => q && x.r && x.r !== 'B' && x.ok !== (x.r === q.gabarito) ? Object.assign({}, x, { ok: x.r === q.gabarito }) : x); };
 function setQ(qid, patch) { patch.u = now(); store.setQ(Q[qid].sim, qid, patch); }
 function assuntoCod(q) { return st(q.id).as || q.assunto_cod; }
 function assuntoLabel(q) { const c = assuntoCod(q); const t = (TAX[q.materia] || []).find(x => x[0] === c); return t ? t[1] : (q.assunto || '—'); }
@@ -267,7 +268,7 @@ function bank() { // acumula tempo (só na prova cronometrada)
 }
 function saveSes(qids = []) { R.ses.u = now(); for (const q of qids) { const r = R.ses.resp[q]; if (r) r.t = now(); } store.patchSes(R.ses, qids); }
 // Reconstrói as respostas da sessão a partir do que ficou guardado item a item (histórico e respostas pendentes).
-const VERSAO = 'v11';
+const VERSAO = 'v12';
 /* Treinos cuja ficha sumiu (descartada ou apagada por outro aparelho) mas cujas respostas corrigidas
    continuam no registro das questões: a ficha é refeita a partir desses registros e vai para o histórico. */
 function orfas() {
@@ -989,10 +990,14 @@ function vDados() {
   ${Object.values(S.ses).sort((a, b) => (b.u || 0) - (a.u || 0)).map(x => { const d = diag(x); return `<p class="sm"><b>${esc(x.nome)}</b> · ${x.status === 'fim' ? (x.recuperado ? 'encerrada · recuperada' : 'encerrada') : 'em andamento'} · ${esc(x.id)}<br>na sessão: ${d.resp} · corrigidos com este id: ${d.h} · pendentes com este id: ${d.p} · recuperáveis: ${d.rec}</p>`; }).join('') || '<p class="mut sm">Nenhuma.</p>'}
   <button class="btn" id="repara">Reconstruir respostas das sessões</button><p class="mut xs">Versão do app: ${VERSAO}</p></div>
   <div class="card gap" style="margin-top:12px"><h3>Backup do progresso</h3>
-  <div class="row"><button class="btn" id="exp">Baixar backup</button><label class="btn" style="display:inline-flex;align-items:center">Restaurar backup<input type="file" id="bkp" accept=".json" hidden></label></div></div>`;
+  <div class="row"><button class="btn" id="exp">Baixar backup</button><button class="btn" id="expb">Baixar banco de questões</button><label class="btn" style="display:inline-flex;align-items:center">Restaurar backup<input type="file" id="bkp" accept=".json" hidden></label></div></div>`;
   app().onclick = async e => {
     if (e.target.id === 'out') store.signOut();
     if (e.target.id === 'repara') { let n = 0; const o = orfas(); if (o) toast(o + ' treino(s) recuperado(s) para o histórico.'); for (const x of Object.values(S.ses)) { const k = rebuild(x); if (k) { n += k; store.setSes(x); } } toast(n + ' resposta(s) recuperada(s).'); vDados(); }
+    if (e.target.id === 'expb') {
+      const blob = new Blob([JSON.stringify(SIMS.map(b => { const c = Object.assign({}, b); c.questoes = b.questoes.map(q => { const o = Object.assign({}, q); delete o.sim; delete o._ctx; return o; }); return c; }))], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'banco_simulados_' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); return;
+    }
     if (e.target.id === 'exp') {
       const blob = new Blob([JSON.stringify({ app: 'simulados-sefaz', v: 2, em: now(), prog: S.prog, ses: S.ses, disc: S.disc, prefs: S.prefs })], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'backup-simulados-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
